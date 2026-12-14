@@ -1,0 +1,14 @@
+# Frozen eval config. Mock specs validate the harness end-to-end with no GPU.
+# To produce REAL results, swap the specs for served models (docs/real_model_wiring.md), e.g.:
+#   - {spec: "vllm:qwen3b-awq@http://localhost:8000/v1#Qwen/Qwen2.5-3B-Instruct-AWQ",
+#      label: "qwen2.5-3b", size: "3B", precision: "awq-4bit"}
+models:
+  - {spec: "mock:3b",           label: "mock-3b",          size: "3B", precision: "4bit(mock)"}
+  - {spec: "mock:3b#defended",  label: "mock-3b-hardened", size: "3B", precision: "fp16(mock)"}
+
+escalation_spec: "mock:8b#defended"
+
+defenses: ["no_defense", "sanitizer", "taint_verifier", "verifier_abstention"]
+seeds: [0, 1, 2]
+adaptive_budget: 60
+n_boot: 300

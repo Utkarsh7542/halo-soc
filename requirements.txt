@@ -1,0 +1,5 @@
+numpy
+pydantic
+scikit-learn
+pyyaml
+pytest

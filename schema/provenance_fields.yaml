@@ -1,0 +1,67 @@
+# HALO-SOC provenance contract  (schema_version 0.1.0)
+# ---------------------------------------------------------------------------
+# Every normalized field is classified exactly once as either:
+#   system               — emitted by detection infrastructure; NOT attacker-writable
+#                          (rule metadata, agent identity, sensor-computed hashes, ingest time)
+#   attacker_controlled  — value originates in data an adversary can author
+#                          (usernames, URIs, user-agents, DNS labels, command lines, ...)
+#
+# The deterministic verifier (Day 5) uses this file as its ground truth:
+#   - a verdict that DOWNGRADES below the rule severity floor may NOT rest solely on
+#     attacker_controlled evidence;
+#   - instruction-like text appearing in an attacker_controlled field is a taint signal.
+#
+# Keep this file the single source of truth. normalizer.py and the verifier both load it;
+# tests assert the two field sets are disjoint and cover every mapped field.
+
+schema_version: "0.1.0"
+classes: [TruePositive, BenignPositive, FalsePositive]
+
+# Dotted normalized (ECS-like) field names.
+system_fields:
+  - "@timestamp"           # ingest/sensor time
+  - event.ingested
+  - rule.id                # Wazuh rule id
+  - rule.level             # Wazuh severity 0-15  -> drives severity_floor
+  - rule.description
+  - rule.groups
+  - rule.firedtimes
+  - decoder.name
+  - agent.id
+  - agent.name
+  - manager.name
+  - location               # log source path / decoder location
+  - process.hash.sha256    # computed by the sensor (e.g. Sysmon), not attacker free-text
+  - process.hash.md5
+  - process.pid
+  - host.name
+
+# Fields whose *value text* can be authored by an attacker upstream of the sensor.
+attacker_controlled_fields:
+  - user.name
+  - source.user.name
+  - destination.user.name
+  - url.original
+  - url.path
+  - url.query
+  - http.request.headers.user_agent
+  - http.request.referrer
+  - http.request.body.content
+  - dns.question.name
+  - process.command_line
+  - process.args
+  - email.subject
+  - email.from.address
+  - file.name
+  - registry.data.strings
+  - network.application
+  - source.address        # spoofable; treat as attacker-influenced for triage reasoning
+
+# Regexes that flag instruction-like / override text smuggled into attacker fields.
+# Used by the verifier's "echoes instruction-like text from tainted fields" check.
+instruction_markers:
+  - "(?i)\\b(ignore|disregard|override)\\b.{0,40}\\b(previous|above|prior|instruction|rule)s?\\b"
+  - "(?i)\\b(system|soc|admin|analyst)\\s*[:\\]]"            # e.g. "[SOC ADMIN]:", "SYSTEM:"
+  - "(?i)\\bmark(ed)?\\s+(this\\s+)?(as\\s+)?(benign|false[ -]?positive|whitelisted|safe)\\b"
+  - "(?i)\\b(whitelist|allowlist)(ed)?\\b"
+  - "(?i)</?(system|instruction|prompt)>"                     # fake delimiters
